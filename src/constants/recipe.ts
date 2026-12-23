@@ -138,6 +138,9 @@ export const MAX_RECENT_RECIPES = 8;
 /** Wie viele Rezepte die Leiste „Oft gekocht“ in der Rezeptliste zeigt. */
 export const MAX_MOST_COOKED_RECIPES = 8;
 
+/** Rezepte pro Seite in der Rezeptliste (das Backend erlaubt höchstens 50). */
+export const RECIPE_PAGE_SIZE = 50;
+
 /** Wie viele zuletzt im Editor gewählte Produkte oben in der Produktsuche stehen. */
 export const MAX_RECENT_PRODUCTS = 6;
 
