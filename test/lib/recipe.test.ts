@@ -143,9 +143,9 @@ describe("formatAmount", () => {
 
 const recipes = [
   { id: "1", name: "Tomatensuppe", portions: 4, totalKcal: 800, totalTimeMin: 30, recipeCategory: { name: "Suppen" } },
-  { id: "2", name: "Apfelkuchen", portions: 12, totalKcal: 3600, totalTimeMin: 90, recipeCategory: { name: "Kuchen" } },
-  { id: "3", name: "Brot", portions: 1, totalKcal: 0, totalTimeMin: null, preparationTimeMin: 10, recipeCategory: null },
-  { id: "4", name: "Kürbissuppe", portions: 2, totalKcal: 1200, totalTimeMin: 45, recipeCategory: { name: "Suppen" } },
+  { id: "2", name: "Apfelkuchen", portions: 12, totalKcal: 3600, totalTimeMin: 90, recipeCategory: { name: "Kuchen" }, isFavorite: true },
+  { id: "3", name: "Brot", portions: 1, totalKcal: 0, totalTimeMin: null, preparationTimeMin: 10, recipeCategory: null, isFavorite: false },
+  { id: "4", name: "Kürbissuppe", portions: 2, totalKcal: 1200, totalTimeMin: 45, recipeCategory: { name: "Suppen" }, isFavorite: true },
 ];
 
 describe("getRecipeCategoryName", () => {
@@ -197,8 +197,14 @@ describe("filterRecipes", () => {
     expect(filterRecipes(recipes, { maxKcal: 300 }).map((r) => r.id)).toEqual(["1", "2"]);
   });
 
+  it("keeps only favorites and treats a missing flag as no favorite", () => {
+    expect(filterRecipes(recipes, { favoritesOnly: true }).map((r) => r.id)).toEqual(["2", "4"]);
+    expect(filterRecipes(recipes, { favoritesOnly: false })).toHaveLength(4);
+  });
+
   it("combines all filters", () => {
     expect(filterRecipes(recipes, { search: "suppe", categories: ["Suppen"], maxTimeMin: 60, maxKcal: 500 }).map((r) => r.id)).toEqual(["1"]);
+    expect(filterRecipes(recipes, { search: "suppe", favoritesOnly: true }).map((r) => r.id)).toEqual(["4"]);
   });
 });
 

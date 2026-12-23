@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Heart, UtensilsCrossed } from "@lucide/vue";
+import { UtensilsCrossed } from "@lucide/vue";
 import { Card } from "@/components/ui/card";
 import RecipeMetaInfo from "@/components/section/recipe/RecipeMetaInfo.vue";
+import RecipeFavoriteButton from "@/components/section/recipe/RecipeFavoriteButton.vue";
 import { getCategoryColor, getRecipeCategoryName, getRecipeTime, kcalPerPortion, type RecipeListItem } from "@/lib/recipe.ts";
 import { RECIPE_UNCATEGORIZED, recipeAccentClasses } from "@/constants/recipe.ts";
 import { routes } from "@/router/routes.ts";
@@ -46,16 +47,12 @@ const kcal = computed(() => kcalPerPortion(props.recipe.totalKcal, props.recipe.
       @click="emits('open')"
     />
 
-    <!-- Favorit: vorbereitet, aktiv sobald Backend-Issue #421 umgesetzt ist -->
-    <button
+    <!-- Favorit: liegt über dem Stretched Link (z-10), damit der Klick nicht das Rezept öffnet -->
+    <RecipeFavoriteButton
       v-if="!compact"
-      type="button"
-      disabled
-      title="Favoriten kommen bald"
-      aria-label="Als Favorit merken (bald verfügbar)"
-      class="absolute right-2 top-2 z-10 h-9 w-9 rounded-full bg-background/70 backdrop-blur-sm flex items-center justify-center text-muted-foreground disabled:cursor-not-allowed"
-    >
-      <Heart class="h-4 w-4" />
-    </button>
+      :recipe-id="recipe.id"
+      :is-favorite="!!recipe.isFavorite"
+      class="absolute right-2 top-2 z-10 h-9 w-9 bg-background/70 backdrop-blur-sm"
+    />
   </Card>
 </template>

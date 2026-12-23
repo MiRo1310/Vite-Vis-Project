@@ -114,6 +114,7 @@ export interface RecipeListItem {
   totalTimeMin?: number | null;
   preparationTimeMin?: number | null;
   recipeCategory?: { name: string } | null;
+  isFavorite?: boolean | null;
 }
 
 export interface RecipeFilter {
@@ -125,6 +126,8 @@ export interface RecipeFilter {
   maxTimeMin?: number | null;
   /** Maximale kcal pro Portion. Rezepte ohne kcal fallen dann raus. */
   maxKcal?: number | null;
+  /** Nur als Favorit gemerkte Rezepte. */
+  favoritesOnly?: boolean;
 }
 
 /**
@@ -166,7 +169,7 @@ const isWithinMax = (value: number | null, max: number | null | undefined): bool
 };
 
 /**
- * Filtert Rezepte nach Suchtext, Kategorien, maximaler Zeit und maximalen kcal pro Portion.
+ * Filtert Rezepte nach Suchtext, Kategorien, maximaler Zeit, maximalen kcal pro Portion und Favoriten.
  *
  * @param recipes - Alle Rezepte.
  * @param filter - Aktive Filter; leere bzw. fehlende Werte filtern nicht.
@@ -179,9 +182,11 @@ export function filterRecipes<T extends RecipeListItem>(recipes: readonly T[], f
   return recipes.filter((recipe) => {
     const matchesSearch = !term || recipe.name.toLowerCase().includes(term);
     const matchesCategory = categories.length === 0 || categories.includes(getRecipeCategoryName(recipe));
+    const matchesFavorite = !filter.favoritesOnly || !!recipe.isFavorite;
     return (
       matchesSearch &&
       matchesCategory &&
+      matchesFavorite &&
       isWithinMax(getRecipeTime(recipe), filter.maxTimeMin) &&
       isWithinMax(kcalPerPortion(recipe.totalKcal, recipe.portions), filter.maxKcal)
     );
