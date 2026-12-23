@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useQuery } from "@vue/apollo-composable";
-import { BookOpen, Plus, SearchX, X } from "@lucide/vue";
+import { refDebounced } from "@vueuse/core";
+import { BookOpen, ChevronDown, LoaderCircle, Plus, SearchX, X } from "@lucide/vue";
 import { graphql } from "@/api/gql";
 import { Button } from "@/components/ui/button";
 import EmptyState from "@/components/shared/recipe/EmptyState.vue";
@@ -9,15 +10,42 @@ import RecipePageHeader from "@/components/shared/recipe/RecipePageHeader.vue";
 import RecipeCard from "@/components/section/recipe/RecipeCard.vue";
 import RecipeListFilters from "@/components/section/recipe/RecipeListFilters.vue";
 import { useRecipeStore } from "@/store/recipeStore.ts";
-import { filterRecipes, getCategoryColor, groupRecipesByCategory, pickRecentRecipes } from "@/lib/recipe.ts";
-import { MAX_MOST_COOKED_RECIPES, RECIPE_UNCATEGORIZED, recipeAccentClasses } from "@/constants/recipe.ts";
+import { useRecipeCategories } from "@/composables/querys/recipeCategories.ts";
+import { buildRecipeWhere, filterRecipes, getCategoryColor, groupRecipesByCategory, pickRecentRecipes } from "@/lib/recipe.ts";
+import { MAX_MOST_COOKED_RECIPES, MAX_RECENT_RECIPES, RECIPE_PAGE_SIZE, RECIPE_UNCATEGORIZED, recipeAccentClasses } from "@/constants/recipe.ts";
 import { routes } from "@/router/routes.ts";
 
-const { result, loading } = useQuery(
+const recipeStore = useRecipeStore();
+
+// --- Filter ---
+const search = ref("");
+const selectedCategories = ref<Array<string | null>>([]);
+const maxTimeMin = ref<number | null>(null);
+const maxKcal = ref<number | null>(null);
+const favoritesOnly = ref(false);
+
+// Suche erst nach einer kurzen Tipp-Pause ans Backend schicken
+const debouncedSearch = refDebounced(search, 300);
+
+const isFiltered = computed(
+  () => !!search.value.trim() || selectedCategories.value.length > 0 || !!maxTimeMin.value || !!maxKcal.value || favoritesOnly.value,
+);
+
+// Suche, Kategorie, Zeit und Favoriten filtert das Backend; kcal pro Portion kennt es nicht, die bleiben im Client
+const recipeVariables = computed(() => ({
+  first: RECIPE_PAGE_SIZE,
+  where: buildRecipeWhere({
+    search: debouncedSearch.value,
+    categoryIds: selectedCategories.value,
+    maxTimeMin: maxTimeMin.value,
+    favoritesOnly: favoritesOnly.value,
+  }),
+}));
+
+const { result, loading, fetchMore } = useQuery(
   graphql(`
-    query recipes {
-      # Backend paginiert (Standard 10, max. 50) – bis es eine Liste ohne Pagination gibt, die größte Seite laden
-      recipes(first: 50) {
+    query recipes($first: Int!, $after: String, $where: RecipeFilterInput) {
+      recipes(first: $first, after: $after, where: $where, order: [{ name: ASC }]) {
         nodes {
           id
           name
@@ -32,10 +60,14 @@ const { result, loading } = useQuery(
             id
           }
         }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
       }
     }
   `),
-  {},
+  recipeVariables,
   { fetchPolicy: "cache-and-network" },
 );
 
@@ -63,40 +95,63 @@ const { result: mostCookedResult } = useQuery(
   { fetchPolicy: "cache-and-network" },
 );
 
-const recipeStore = useRecipeStore();
+// „Zuletzt geöffnet“ gezielt per ID laden – die stehen nicht unbedingt auf der ersten Seite der Liste
+const recentIds = computed(() => recipeStore.getLastRecipes.map((recipe) => recipe.id));
+const { result: recentResult } = useQuery(
+  graphql(`
+    query recentRecipes($first: Int!, $ids: [UUID!]!) {
+      recipes(first: $first, where: { id: { in: $ids } }) {
+        nodes {
+          id
+          name
+          portions
+          totalTimeMin
+          preparationTimeMin
+          totalKcal
+          recipeCategory {
+            name
+            id
+          }
+        }
+      }
+    }
+  `),
+  () => ({ first: MAX_RECENT_RECIPES, ids: recentIds.value }),
+  () => ({ fetchPolicy: "cache-and-network", enabled: recentIds.value.length > 0 }),
+);
 
-const allRecipes = computed(() => result.value?.recipes?.nodes ?? []);
+const { result: categoriesResult } = useRecipeCategories();
+
+const loadedRecipes = computed(() => result.value?.recipes?.nodes ?? []);
+const hasNextPage = computed(() => !!result.value?.recipes?.pageInfo.hasNextPage);
 const mostCookedRecipes = computed(() => mostCookedResult.value?.recipes?.nodes ?? []);
+const recentRecipes = computed(() => pickRecentRecipes(recipeStore.getLastRecipes, recentResult.value?.recipes?.nodes ?? []));
 
-// --- Filter ---
-const search = ref("");
-const selectedCategories = ref<string[]>([]);
-const maxTimeMin = ref<number | null>(null);
-const maxKcal = ref<number | null>(null);
-const favoritesOnly = ref(false);
+const categories = computed(() => [
+  ...(categoriesResult.value?.recipeCategories ?? []).map((category) => ({ id: category.id, name: category.name })),
+  { id: null, name: RECIPE_UNCATEGORIZED },
+]);
 
-const isFiltered = computed(
-  () => !!search.value.trim() || selectedCategories.value.length > 0 || !!maxTimeMin.value || !!maxKcal.value || favoritesOnly.value,
-);
+const visibleRecipes = computed(() => filterRecipes(loadedRecipes.value, { maxKcal: maxKcal.value }));
+const filteredGroups = computed(() => groupRecipesByCategory(visibleRecipes.value));
 
-const favoriteCount = computed(() => allRecipes.value.filter((recipe) => recipe.isFavorite).length);
+// Filterleiste auch dann zeigen, wenn ein Filter gerade nichts findet
+const showFilters = computed(() => isFiltered.value || loadedRecipes.value.length > 0);
 
-const categories = computed(() => groupRecipesByCategory(allRecipes.value).map((group) => ({ name: group.key, count: group.value.length })));
-
-const filteredGroups = computed(() =>
-  groupRecipesByCategory(
-    filterRecipes(allRecipes.value, {
-      search: search.value,
-      categories: selectedCategories.value,
-      maxTimeMin: maxTimeMin.value,
-      maxKcal: maxKcal.value,
-      favoritesOnly: favoritesOnly.value,
-    }),
-  ),
-);
-const filteredCount = computed(() => filteredGroups.value.reduce((sum, group) => sum + group.value.length, 0));
-
-const recentRecipes = computed(() => pickRecentRecipes(recipeStore.getLastRecipes, allRecipes.value));
+const loadingMore = ref(false);
+const loadMore = async () => {
+  const after = result.value?.recipes?.pageInfo.endCursor;
+  if (!after || loadingMore.value) {
+    return;
+  }
+  loadingMore.value = true;
+  try {
+    // Die Typ-Policy in apolloClient.ts hängt die Seite an die geladenen Rezepte an
+    await fetchMore({ variables: { after } });
+  } finally {
+    loadingMore.value = false;
+  }
+};
 
 const resetFilter = () => {
   search.value = "";
@@ -118,14 +173,16 @@ const groupAccent = (key: string) => {
   return recipeAccentClasses[getCategoryColor(key)];
 };
 
+/** Anzahl der geladenen Rezepte; „+“, solange es weitere Seiten gibt */
 const subtitle = computed(() => {
-  if (!allRecipes.value.length) {
+  if (!loadedRecipes.value.length) {
     return undefined;
   }
+  const count = `${visibleRecipes.value.length}${hasNextPage.value ? "+" : ""}`;
   if (isFiltered.value) {
-    return `${filteredCount.value} von ${allRecipes.value.length} Rezepten`;
+    return `${count} Treffer`;
   }
-  return `${allRecipes.value.length} Rezepte in ${categories.value.length} ${categories.value.length === 1 ? "Kategorie" : "Kategorien"}`;
+  return `${count} Rezepte`;
 });
 </script>
 
@@ -141,15 +198,13 @@ const subtitle = computed(() => {
       </RecipePageHeader>
 
       <RecipeListFilters
-        v-if="allRecipes.length"
+        v-if="showFilters"
         v-model:search="search"
         v-model:categories="selectedCategories"
         v-model:max-time-min="maxTimeMin"
         v-model:max-kcal="maxKcal"
         v-model:favorites-only="favoritesOnly"
-        :favorite-count="favoriteCount"
         :category-options="categories"
-        :total-count="allRecipes.length"
       />
 
       <!-- Zuletzt geöffnet -->
@@ -184,17 +239,26 @@ const subtitle = computed(() => {
         </div>
       </section>
 
+      <!-- Weitere Seiten: auch zeigen, wenn der kcal-Filter auf dieser Seite nichts übrig lässt -->
+      <div v-if="hasNextPage" class="flex justify-center">
+        <Button variant="outline" class="h-11 rounded-full px-5" :disabled="loadingMore" v-e2e="'recipes-load-more'" @click="loadMore">
+          <LoaderCircle v-if="loadingMore" class="h-4 w-4 animate-spin" />
+          <ChevronDown v-else class="h-4 w-4" />
+          Mehr laden
+        </Button>
+      </div>
+
       <EmptyState
-        v-if="!loading && filteredCount === 0"
-        :icon="allRecipes.length ? SearchX : BookOpen"
-        :title="allRecipes.length ? 'Nichts gefunden' : 'Noch keine Rezepte'"
+        v-if="!loading && !visibleRecipes.length && !hasNextPage"
+        :icon="isFiltered ? SearchX : BookOpen"
+        :title="isFiltered ? 'Nichts gefunden' : 'Noch keine Rezepte'"
         :description="
-          allRecipes.length
+          isFiltered
             ? 'Probier einen anderen Suchbegriff oder lockere die Filter.'
             : 'Schreib dein erstes Lieblingsrezept auf – Zutaten, Schritte, fertig.'
         "
       >
-        <Button v-if="allRecipes.length" variant="outline" class="rounded-full" @click="resetFilter"
+        <Button v-if="isFiltered" variant="outline" class="rounded-full" @click="resetFilter"
           ><X class="h-4 w-4" /> Filter zurücksetzen</Button
         >
         <Button v-else as-child class="rounded-full" :class="recipeAccentClasses.basil.solid">

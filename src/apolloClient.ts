@@ -2,6 +2,7 @@ import { from, ApolloClient, createHttpLink, InMemoryCache } from "@apollo/clien
 import { onError } from "@apollo/client/link/error";
 import { useToast } from "@/components/ui/toast";
 import { Logger } from "@/lib/logger.ts";
+import { mergeConnectionPages } from "@/lib/recipe.ts";
 
 const httpLink = createHttpLink({
   uri: import.meta.env.VITE_GRAPHQL_URL as string,
@@ -32,7 +33,20 @@ const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
 
 export const apolloClient = new ApolloClient({
   link: from([errorLink, httpLink]),
-  cache: new InMemoryCache(),
+  cache: new InMemoryCache({
+    typePolicies: {
+      Query: {
+        fields: {
+          // Paginiert: Filter und Sortierung trennen die Listen im Cache, „Mehr laden“ (after) hängt die nächste Seite an
+          recipes: {
+            keyArgs: ["where", "order"],
+            merge: (existing: { nodes?: readonly unknown[] | null } | undefined, incoming: { nodes?: readonly unknown[] | null }, { args }) =>
+              mergeConnectionPages(existing, incoming, args?.after as string | null | undefined),
+          },
+        },
+      },
+    },
+  }),
 });
 
 export default apolloClient;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildRecipeWhere,
   describeCookHistory,
   formatLastCooked,
   filterNewNames,
@@ -14,6 +15,7 @@ import {
   groupRecipesByCategory,
   ingredientKey,
   kcalPerPortion,
+  mergeConnectionPages,
   parseNameList,
   pickRecentRecipes,
   scaleAmount,
@@ -353,5 +355,62 @@ describe("describeCookHistory", () => {
 
   it("shows only the count when the date is missing", () => {
     expect(describeCookHistory(1, null, now)).toBe("1× gekocht");
+  });
+});
+
+describe("buildRecipeWhere", () => {
+  it("returns null without active filters", () => {
+    expect(buildRecipeWhere({})).toBeNull();
+    expect(buildRecipeWhere({ search: "   ", categoryIds: [], maxTimeMin: null, favoritesOnly: false })).toBeNull();
+  });
+
+  it("searches the trimmed name without wrapping a single condition", () => {
+    expect(buildRecipeWhere({ search: "  Tomaten   suppe " })).toEqual({ name: { contains: "Tomaten suppe" } });
+  });
+
+  it("filters by category ids", () => {
+    expect(buildRecipeWhere({ categoryIds: ["a", "b"] })).toEqual({ recipeCategoryId: { in: ["a", "b"] } });
+  });
+
+  it("finds recipes without category via null", () => {
+    expect(buildRecipeWhere({ categoryIds: [null] })).toEqual({ recipeCategoryId: { eq: null } });
+    expect(buildRecipeWhere({ categoryIds: ["a", null] })).toEqual({ or: [{ recipeCategoryId: { in: ["a"] } }, { recipeCategoryId: { eq: null } }] });
+  });
+
+  it("filters by max time and falls back to the preparation time", () => {
+    expect(buildRecipeWhere({ maxTimeMin: 30 })).toEqual({
+      or: [
+        { totalTimeMin: { gt: 0, lte: 30 } },
+        { and: [{ or: [{ totalTimeMin: { eq: null } }, { totalTimeMin: { eq: 0 } }] }, { preparationTimeMin: { gt: 0, lte: 30 } }] },
+      ],
+    });
+  });
+
+  it("filters favorites", () => {
+    expect(buildRecipeWhere({ favoritesOnly: true })).toEqual({ isFavorite: { eq: true } });
+  });
+
+  it("combines several filters with and", () => {
+    expect(buildRecipeWhere({ search: "suppe", categoryIds: ["a"], favoritesOnly: true })).toEqual({
+      and: [{ name: { contains: "suppe" } }, { recipeCategoryId: { in: ["a"] } }, { isFavorite: { eq: true } }],
+    });
+  });
+});
+
+describe("mergeConnectionPages", () => {
+  const first = { nodes: [{ id: "1" }, { id: "2" }], pageInfo: { hasNextPage: true, endCursor: "c2" } };
+  const second = { nodes: [{ id: "3" }], pageInfo: { hasNextPage: false, endCursor: "c3" } };
+
+  it("appends the next page and takes its page info", () => {
+    expect(mergeConnectionPages(first, second, "c2")).toEqual({ nodes: [{ id: "1" }, { id: "2" }, { id: "3" }], pageInfo: second.pageInfo });
+  });
+
+  it("replaces the list for the first page", () => {
+    expect(mergeConnectionPages(first, second, null)).toBe(second);
+    expect(mergeConnectionPages(undefined, second, "c2")).toBe(second);
+  });
+
+  it("handles missing nodes", () => {
+    expect(mergeConnectionPages({ nodes: null }, { nodes: [{ id: "3" }] }, "c2")).toEqual({ nodes: [{ id: "3" }] });
   });
 });

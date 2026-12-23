@@ -1,5 +1,6 @@
 import { RECIPE_UNCATEGORIZED, recipeAccents, type RecipeAccentKey } from "@/constants/recipe.ts";
 import { removeMultipleSpaces } from "@/lib/string.ts";
+import { type RecipeFilterInput } from "@/api/gql/graphql.ts";
 
 /**
  * Zerlegt eine komma-separierte Eingabe in einzelne Namen.
@@ -191,6 +192,90 @@ export function filterRecipes<T extends RecipeListItem>(recipes: readonly T[], f
       isWithinMax(kcalPerPortion(recipe.totalKcal, recipe.portions), filter.maxKcal)
     );
   });
+}
+
+export interface RecipeServerFilter {
+  /** Suchtext im Rezeptnamen. */
+  search?: string;
+  /** Kategorie-IDs; `null` steht für Rezepte ohne Kategorie. Leer = alle. */
+  categoryIds?: ReadonlyArray<string | null>;
+  /** Maximale Gesamtzeit (sonst Zubereitungszeit) in Minuten. */
+  maxTimeMin?: number | null;
+  /** Nur als Favorit gemerkte Rezepte. */
+  favoritesOnly?: boolean;
+}
+
+/**
+ * Baut den `where`-Filter der `recipes`-Query, damit das Backend sucht und filtert statt der Liste im Client.
+ * Die Zeit verhält sich wie `getRecipeTime`: Gesamtzeit, ohne Gesamtzeit die Zubereitungszeit, Rezepte ohne Zeit fallen raus.
+ * Die kcal pro Portion kann das Backend nicht filtern (es kennt nur `totalKcal` fürs ganze Rezept), das bleibt bei `filterRecipes`.
+ *
+ * @param filter - Aktive Filter; leere bzw. fehlende Werte filtern nicht.
+ * @returns Filter für `recipes(where: …)`, bzw. `null` ohne aktive Filter.
+ */
+export function buildRecipeWhere(filter: RecipeServerFilter): RecipeFilterInput | null {
+  const conditions: RecipeFilterInput[] = [];
+
+  const term = removeMultipleSpaces(filter.search ?? "");
+  if (term) {
+    conditions.push({ name: { contains: term } });
+  }
+
+  const categoryIds = filter.categoryIds ?? [];
+  if (categoryIds.length) {
+    const ids = categoryIds.filter((id): id is string => id !== null);
+    const parts: RecipeFilterInput[] = [];
+    if (ids.length) {
+      parts.push({ recipeCategoryId: { in: ids } });
+    }
+    if (categoryIds.includes(null)) {
+      parts.push({ recipeCategoryId: { eq: null } });
+    }
+    conditions.push(combineFilters(parts, "or"));
+  }
+
+  const maxTime = filter.maxTimeMin;
+  if (maxTime) {
+    conditions.push({
+      or: [
+        { totalTimeMin: { gt: 0, lte: maxTime } },
+        { and: [{ or: [{ totalTimeMin: { eq: null } }, { totalTimeMin: { eq: 0 } }] }, { preparationTimeMin: { gt: 0, lte: maxTime } }] },
+      ],
+    });
+  }
+
+  if (filter.favoritesOnly) {
+    conditions.push({ isFavorite: { eq: true } });
+  }
+
+  if (!conditions.length) {
+    return null;
+  }
+  return combineFilters(conditions, "and");
+}
+
+/** Verknüpft Filter mit `and`/`or`; ein einzelner Filter bleibt unverpackt. */
+const combineFilters = (filters: RecipeFilterInput[], operator: "and" | "or"): RecipeFilterInput => {
+  if (filters.length === 1) {
+    return filters[0];
+  }
+  return { [operator]: filters };
+};
+
+/**
+ * Hängt beim Nachladen („Mehr laden“) die neue Seite einer Connection an die schon geladenen Einträge an.
+ * Ohne `after` (erste Seite, Refetch) ersetzt die neue Seite den alten Stand.
+ *
+ * @param existing - Bisher geladene Connection, falls vorhanden.
+ * @param incoming - Neue Seite vom Server.
+ * @param after - Cursor, ab dem die neue Seite geladen wurde.
+ * @returns Connection mit allen Einträgen und dem `pageInfo` der neuen Seite.
+ */
+export function mergeConnectionPages<T extends { nodes?: readonly unknown[] | null }>(existing: T | undefined, incoming: T, after: string | null | undefined): T {
+  if (!after || !existing) {
+    return incoming;
+  }
+  return { ...incoming, nodes: [...(existing.nodes ?? []), ...(incoming.nodes ?? [])] };
 }
 
 /**
