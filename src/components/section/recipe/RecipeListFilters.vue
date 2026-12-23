@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Flame, Search, SlidersHorizontal, Timer, X } from "@lucide/vue";
+import { Flame, Heart, Search, SlidersHorizontal, Timer, X } from "@lucide/vue";
 import { InputShadcn } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
@@ -8,12 +8,16 @@ import RecipeChip from "@/components/shared/recipe/RecipeChip.vue";
 import { getCategoryColor } from "@/lib/recipe.ts";
 import { RECIPE_UNCATEGORIZED, recipeKcalFilters, recipeTimeFilters } from "@/constants/recipe.ts";
 
-defineProps<{ categoryOptions: Array<{ name: string; count: number }>; totalCount: number }>();
+const props = defineProps<{ categoryOptions: Array<{ name: string; count: number }>; totalCount: number; favoriteCount: number }>();
 
 const search = defineModel<string>("search", { required: true });
 const selectedCategories = defineModel<string[]>("categories", { required: true });
 const maxTimeMin = defineModel<number | null>("maxTimeMin", { required: true });
 const maxKcal = defineModel<number | null>("maxKcal", { required: true });
+const favoritesOnly = defineModel<boolean>("favoritesOnly", { required: true });
+
+// Chip bleibt stehen, solange der Filter aktiv ist – auch wenn gerade der letzte Favorit entfernt wurde
+const showFavorites = computed(() => props.favoriteCount > 0 || favoritesOnly.value);
 
 const filtersOpen = ref(false);
 const activeQuickFilters = computed(() => Number(!!maxTimeMin.value) + Number(!!maxKcal.value));
@@ -107,20 +111,34 @@ const categoryAccent = (name: string) => {
       </CollapsibleContent>
     </Collapsible>
 
-    <!-- Kategorie-Chips -->
-    <div v-if="categoryOptions.length > 1" class="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-      <RecipeChip :active="selectedCategories.length === 0" :count="totalCount" @click="selectedCategories = []">Alle</RecipeChip>
-      <RecipeChip
-        v-for="category in categoryOptions"
-        :key="category.name"
-        :accent="categoryAccent(category.name)"
-        dot
-        :active="selectedCategories.includes(category.name)"
-        :count="category.count"
-        @click="toggleCategory(category.name)"
-      >
-        {{ category.name }}
-      </RecipeChip>
+    <!-- Favoriten + Kategorie-Chips -->
+    <div v-if="categoryOptions.length > 1 || showFavorites" class="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      <template v-if="showFavorites">
+        <RecipeChip
+          accent="tomato"
+          :active="favoritesOnly"
+          :count="favoriteCount"
+          v-e2e="'recipes-favorites-filter'"
+          @click="favoritesOnly = !favoritesOnly"
+        >
+          <Heart class="h-3.5 w-3.5" :class="favoritesOnly ? 'fill-current' : ''" /> Favoriten
+        </RecipeChip>
+        <span v-if="categoryOptions.length > 1" class="h-5 w-px bg-border shrink-0" aria-hidden="true" />
+      </template>
+      <template v-if="categoryOptions.length > 1">
+        <RecipeChip :active="selectedCategories.length === 0" :count="totalCount" @click="selectedCategories = []">Alle</RecipeChip>
+        <RecipeChip
+          v-for="category in categoryOptions"
+          :key="category.name"
+          :accent="categoryAccent(category.name)"
+          dot
+          :active="selectedCategories.includes(category.name)"
+          :count="category.count"
+          @click="toggleCategory(category.name)"
+        >
+          {{ category.name }}
+        </RecipeChip>
+      </template>
     </div>
   </div>
 </template>

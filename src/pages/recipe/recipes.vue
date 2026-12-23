@@ -26,6 +26,7 @@ const { result, loading } = useQuery(
           totalTimeMin
           preparationTimeMin
           totalKcal
+          isFavorite
           recipeCategory {
             name
             id
@@ -72,8 +73,13 @@ const search = ref("");
 const selectedCategories = ref<string[]>([]);
 const maxTimeMin = ref<number | null>(null);
 const maxKcal = ref<number | null>(null);
+const favoritesOnly = ref(false);
 
-const isFiltered = computed(() => !!search.value.trim() || selectedCategories.value.length > 0 || !!maxTimeMin.value || !!maxKcal.value);
+const isFiltered = computed(
+  () => !!search.value.trim() || selectedCategories.value.length > 0 || !!maxTimeMin.value || !!maxKcal.value || favoritesOnly.value,
+);
+
+const favoriteCount = computed(() => allRecipes.value.filter((recipe) => recipe.isFavorite).length);
 
 const categories = computed(() => groupRecipesByCategory(allRecipes.value).map((group) => ({ name: group.key, count: group.value.length })));
 
@@ -84,6 +90,7 @@ const filteredGroups = computed(() =>
       categories: selectedCategories.value,
       maxTimeMin: maxTimeMin.value,
       maxKcal: maxKcal.value,
+      favoritesOnly: favoritesOnly.value,
     }),
   ),
 );
@@ -96,6 +103,7 @@ const resetFilter = () => {
   selectedCategories.value = [];
   maxTimeMin.value = null;
   maxKcal.value = null;
+  favoritesOnly.value = false;
 };
 
 // Beim Öffnen eines anderen Rezepts den Editor-Entwurf verwerfen (wie bisher)
@@ -138,6 +146,8 @@ const subtitle = computed(() => {
         v-model:categories="selectedCategories"
         v-model:max-time-min="maxTimeMin"
         v-model:max-kcal="maxKcal"
+        v-model:favorites-only="favoritesOnly"
+        :favorite-count="favoriteCount"
         :category-options="categories"
         :total-count="allRecipes.length"
       />

@@ -12,6 +12,7 @@ import RecipeMetaInfo from "@/components/section/recipe/RecipeMetaInfo.vue";
 import RecipeServings from "@/components/section/recipe/RecipeServings.vue";
 import RecipeIngredientList from "@/components/section/recipe/RecipeIngredientList.vue";
 import RecipeSteps from "@/components/section/recipe/RecipeSteps.vue";
+import RecipeFavoriteButton from "@/components/section/recipe/RecipeFavoriteButton.vue";
 import AddToShoppingListSheet from "@/components/section/recipe/AddToShoppingListSheet.vue";
 import { useShoppingListEntries } from "@/composables/shoppingList.ts";
 import { matchIngredientsWithShoppingList } from "@/lib/shopping-list.ts";
@@ -116,6 +117,7 @@ const cookingRoute = computed(() => ({
             <Button as-child class="h-11 rounded-full px-5 shadow-sm" :class="recipeAccentClasses.primary.solid" v-e2e="'recipe-start-cooking'">
               <RouterLink :to="cookingRoute"><ChefHat class="h-5 w-5" /> Kochen</RouterLink>
             </Button>
+            <RecipeFavoriteButton :recipe-id="recipe.id" :is-favorite="recipe.isFavorite" class="h-10 w-10 border border-input bg-background shadow-xs" />
             <Button as-child variant="outline" size="icon-lg" class="rounded-full" title="Bearbeiten">
               <RouterLink :to="{ name: routes.editRecipe.name, params: { id: recipe.id } }" aria-label="Bearbeiten"><Pencil class="h-4 w-4" /></RouterLink>
             </Button>

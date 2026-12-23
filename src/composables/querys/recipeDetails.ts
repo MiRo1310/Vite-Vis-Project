@@ -18,6 +18,7 @@ const recipeDetailsQuery = graphql(`
       totalTimeMin
       cookedCount
       lastCookedAt
+      isFavorite
       recipeCategory {
         id
         name
