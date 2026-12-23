@@ -21,7 +21,8 @@ import OpenFoodFactsValueUpdater from "@/components/section/products/OpenFoodFac
 import { Button } from "@/components/shared/button/button.variants";
 import { type TProduct } from "@/components/section/products/index.ts";
 import { Barcode, Layers, Salad } from "@lucide/vue";
-import { nutrientAccent, recipeAccentClasses } from "@/constants/recipe.ts";
+import { nutrientAccent, PRODUCT_NAME_MAX_LENGTH, recipeAccentClasses } from "@/constants/recipe.ts";
+import { suggestProductName } from "@/lib/product.ts";
 
 /**
  * `initialName`: Vorbelegung beim Anlegen, z. B. aus der Produktsuche im Rezept-Editor.
@@ -190,6 +191,15 @@ watch(
 
 const addAllValuesToForm = ref(false);
 
+const suggestedName = computed(() => suggestProductName(openFoodFactsProduct.value?.openFoodFactProduct?.displayName, PRODUCT_NAME_MAX_LENGTH));
+
+// Treffer beim Anlegen (z. B. direkt nach dem Scannen): leeren Namen gleich vorbelegen, einen eingetippten nie überschreiben
+watch(suggestedName, (name) => {
+  if (name && !form.values.name?.trim()) {
+    form.setFieldValue("name", name);
+  }
+});
+
 const nutrientBorder = (nutrient: keyof typeof nutrientAccent): string => recipeAccentClasses[nutrientAccent[nutrient]].border;
 </script>
 
@@ -203,7 +213,9 @@ const nutrientBorder = (nutrient: keyof typeof nutrientAccent): string => recipe
           <h3 class="font-semibold">Produkt</h3>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-          <FormInput label="Name" name="name" e2e="product-name" />
+          <OpenFoodFactsValueUpdater label="Name" :value="suggestedName" name="name" :form v-model:add-all="addAllValuesToForm">
+            <FormInput name="name" e2e="product-name" />
+          </OpenFoodFactsValueUpdater>
           <FormSelect
             label="Kategorie"
             placeholder="Wähle eine Kategorie"

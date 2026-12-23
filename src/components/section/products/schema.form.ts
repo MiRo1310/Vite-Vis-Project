@@ -1,9 +1,13 @@
 import { toTypedSchema } from "@vee-validate/zod";
 import { z } from "zod";
+import { PRODUCT_NAME_MAX_LENGTH, PRODUCT_NAME_MIN_LENGTH } from "@/constants/recipe.ts";
 
 export const formSchemaProduct = toTypedSchema(
   z.object({
-    name: z.string().min(4, { error: "Der Name muss mindestens 4 Zeichen haben" }).max(50, { error: "Der Name darf max. 50 Zeichen lang sein" }),
+    name: z
+      .string()
+      .min(PRODUCT_NAME_MIN_LENGTH, { error: `Der Name muss mindestens ${PRODUCT_NAME_MIN_LENGTH} Zeichen haben` })
+      .max(PRODUCT_NAME_MAX_LENGTH, { error: `Der Name darf max. ${PRODUCT_NAME_MAX_LENGTH} Zeichen lang sein` }),
     category: z.string().min(2, { error: "Eine Kategorie muss gewählt werden" }),
     carbs: z.number().optional().nullable(),
     fat: z.number().optional().nullable(),

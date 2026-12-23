@@ -1,3 +1,5 @@
+import { removeMultipleSpaces } from "@/lib/string.ts";
+
 export interface ProductLike {
   name: string;
   ean?: string | null;
@@ -179,4 +181,31 @@ export function findRecipesUsingProduct(
 ): string[] {
   const names = recipes.filter((recipe) => recipe.recipeProducts.some((ingredient) => ingredient.productId === productId)).map((recipe) => recipe.name);
   return [...new Set(names)].sort((a, b) => a.localeCompare(b, "de"));
+}
+
+/**
+ * Macht aus dem Namen von OpenFoodFacts einen Vorschlag für den Produktnamen:
+ * Leerzeichen werden normalisiert, zu lange Namen an der letzten Wortgrenze vor `maxLength` gekürzt
+ * (ohne passende Wortgrenze hart abgeschnitten).
+ *
+ * @param name - Name von OpenFoodFacts, z. B. `displayName`.
+ * @param maxLength - Höchstlänge des Produktnamens.
+ * @returns Der Vorschlag, bzw. `null`, wenn kein Name geliefert wurde.
+ * @example suggestProductName("  Spaghetti   n.5 ", 50); // "Spaghetti n.5"
+ */
+export function suggestProductName(name: string | null | undefined, maxLength: number): string | null {
+  const normalized = removeMultipleSpaces(name ?? "");
+  if (!normalized) {
+    return null;
+  }
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  const cut = normalized.slice(0, maxLength + 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  if (lastSpace > 0) {
+    return cut.slice(0, lastSpace).trim();
+  }
+  return normalized.slice(0, maxLength);
 }

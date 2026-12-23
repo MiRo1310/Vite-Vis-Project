@@ -25,6 +25,9 @@ const localProductsByCodeQuery = graphql(`
       }
       openFoodFactProduct {
         brands
+        displayName
+        quantity
+        imageFrontSmallUrl
         additionalProductData {
           value
           key
@@ -59,6 +62,12 @@ watch(
 );
 
 const savedEan = computed(() => normalizeEan(props.ean));
+
+/** Kurzbeschreibung des Treffers, z. B. „Spaghetti n.5 · Barilla · 500 g“ */
+const foundLabel = computed(() => {
+  const off = product.value?.openFoodFactProduct;
+  return [off?.displayName, off?.brands, off?.quantity].filter((part) => !!part?.trim()).join(" · ");
+});
 
 /**
  * Fragt OpenFoodFacts über das Backend ab. Bewusst ohne useLazyQuery: `load()` liefert nach dem ersten
@@ -137,7 +146,17 @@ onMounted(async () => {
 
     <!-- Rückmeldung direkt am Feld statt globalem Fehler-Toast -->
     <div v-if="status === 'found'" class="flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 bg-recipe-basil-soft text-recipe-basil-fg text-sm">
-      <span class="inline-flex items-center gap-1.5"><CircleCheck class="h-4 w-4" /> Gefunden{{ product?.openFoodFactProduct?.brands ? `: ${product.openFoodFactProduct.brands}` : "" }}</span>
+      <span class="inline-flex items-center gap-1.5 min-w-0" v-e2e="'off-found'">
+        <img
+          v-if="product?.openFoodFactProduct?.imageFrontSmallUrl"
+          :src="product.openFoodFactProduct.imageFrontSmallUrl"
+          alt=""
+          class="h-8 w-8 rounded-md object-contain bg-background shrink-0"
+          loading="lazy"
+        />
+        <CircleCheck v-else class="h-4 w-4 shrink-0" />
+        <span class="truncate">Gefunden{{ foundLabel ? `: ${foundLabel}` : "" }}</span>
+      </span>
       <slot />
     </div>
     <p v-else-if="status === 'notFound'" class="flex items-center gap-1.5 rounded-xl px-3 py-2 bg-recipe-mango-soft text-recipe-mango-fg text-sm">

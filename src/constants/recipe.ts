@@ -141,6 +141,10 @@ export const MAX_MOST_COOKED_RECIPES = 8;
 /** Wie viele zuletzt im Editor gewählte Produkte oben in der Produktsuche stehen. */
 export const MAX_RECENT_PRODUCTS = 6;
 
+/** Mindest- und Höchstlänge eines Produktnamens (Formular-Validierung und Vorschlag aus OpenFoodFacts). */
+export const PRODUCT_NAME_MIN_LENGTH = 4;
+export const PRODUCT_NAME_MAX_LENGTH = 50;
+
 /** Schnellfilter in der Rezeptliste: maximale Gesamtzeit in Minuten. */
 export const recipeTimeFilters = [15, 30, 60] as const;
 
