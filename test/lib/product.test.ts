@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterProductGroups, findProductByEan, findRecipesUsingProduct, getMacroShares, isValidEan, normalizeEan, pickValidEan, searchProducts } from "@/lib/product.ts";
+import { filterProductGroups, findProductByEan, findRecipesUsingProduct, getMacroShares, isValidEan, normalizeEan, pickValidEan, searchProducts, suggestProductName } from "@/lib/product.ts";
 
 describe("normalizeEan", () => {
   it("keeps only digits", () => {
@@ -164,5 +164,30 @@ describe("findRecipesUsingProduct", () => {
 
   it("returns an empty list for unused products", () => {
     expect(findRecipesUsingProduct(recipes, "zucker")).toEqual([]);
+  });
+});
+
+describe("suggestProductName", () => {
+  it("normalizes whitespace", () => {
+    expect(suggestProductName("  Spaghetti   n.5 ", 50)).toBe("Spaghetti n.5");
+  });
+
+  it("returns null without a name", () => {
+    expect(suggestProductName(undefined, 50)).toBeNull();
+    expect(suggestProductName(null, 50)).toBeNull();
+    expect(suggestProductName("   ", 50)).toBeNull();
+  });
+
+  it("keeps a name that fits exactly", () => {
+    expect(suggestProductName("Vollmilch", 9)).toBe("Vollmilch");
+  });
+
+  it("cuts a long name at the last word boundary", () => {
+    expect(suggestProductName("Bio Vollmilch frisch 3,8 % Fett", 20)).toBe("Bio Vollmilch frisch");
+    expect(suggestProductName("Bio Vollmilch frisch 3,8 % Fett", 19)).toBe("Bio Vollmilch");
+  });
+
+  it("cuts hard without a word boundary", () => {
+    expect(suggestProductName("Donaudampfschifffahrt", 10)).toBe("Donaudampf");
   });
 });
