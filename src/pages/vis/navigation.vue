@@ -6,6 +6,7 @@ import { computed } from "vue";
 import { getActiveLights, getOpenWindows } from "@/composables/windowsAndLights.ts";
 import DarkMode from "@/components/layout/DarkMode.vue";
 import { routes, type TNavigationRoute } from "@/router/routes.ts";
+import { Server } from "@lucide/vue";
 
 const navigations = computed((): NavigationItem[] => {
   const home: NavigationItem = { icon: routes.home.icon, text: routes.home.text, to: routes.home.path };
@@ -50,6 +51,12 @@ function addBadges(array: NavigationItem[], path: string, badges: NavigationsBad
   }
   el.badges = badges;
 }
+const phpBackend: NavigationItem = {
+  icon: Server,
+  text: "PHP Backend",
+  to: "http://homebase.lan/",
+  externalLink: true,
+};
 </script>
 
 <template>
@@ -58,6 +65,7 @@ function addBadges(array: NavigationItem[], path: string, badges: NavigationsBad
       <template v-for="navigation in navigations" :key="navigation.to">
         <NavigationButton :navigation />
       </template>
+      <NavigationButton :navigation="phpBackend" />
       <DarkMode title />
     </div>
   </div>
