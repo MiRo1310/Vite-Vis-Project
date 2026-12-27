@@ -2096,10 +2096,10 @@
   resolved "https://registry.yarnpkg.com/@iobroker/socket-client/-/socket-client-5.7.0.tgz#aeffad0ee1b33e371291ab78b5935e05592a1dd5"
   integrity sha512-8nsuUfM6MGaqvMCwNW8oCYBqM+DYpW1fw+fBMBPOahXvjUmDvBwwT2q0UXrohPeLj5k870T0fq9y9YwUIJz6qQ==
 
-"@iobroker/types@^7.2.5":
-  version "7.2.5"
-  resolved "https://registry.yarnpkg.com/@iobroker/types/-/types-7.2.5.tgz#a4a1199b9236d9aebfbd63f9335d0d7fa480b73a"
-  integrity sha512-2Kfgy9vTfXh+8vAUIRRGVEPDgChXjVWHJ+uL+qca7rETI2jy9qBg2TDGjatfiTEjX+FE5rMBTSrEhlYtIV6BaA==
+"@iobroker/types@^8.0.2":
+  version "8.0.2"
+  resolved "https://registry.yarnpkg.com/@iobroker/types/-/types-8.0.2.tgz#94a3fe57f6ee9ba0e05b2ea30e2d123cbb70b05e"
+  integrity sha512-RSNa7qFp9/dy7ZUprBqjfEfULHPnF/6EbS/tf4TqslG4I0TOX4+jg+yhx7Se0fBN13c3PWLIHbjtvdhxoNR1ow==
 
 "@isaacs/nonrecursive-glob-match@^1.0.3":
   version "1.0.3"
